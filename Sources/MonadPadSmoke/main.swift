@@ -13,6 +13,9 @@ func runSmokeTest() async throws {
     guard decoded == notebook else {
         throw SmokeError.notebookRoundTripFailed
     }
+    guard decoded.haskellSource == "map (*2) [1..5]" else {
+        throw SmokeError.haskellExportFailed
+    }
 
     let session = HaskellSession()
     defer { session.stop() }
@@ -27,12 +30,15 @@ func runSmokeTest() async throws {
 
 enum SmokeError: Error, CustomStringConvertible {
     case notebookRoundTripFailed
+    case haskellExportFailed
     case unexpectedGhciOutput(String)
 
     var description: String {
         switch self {
         case .notebookRoundTripFailed:
             "Notebook JSON round trip failed"
+        case .haskellExportFailed:
+            "Haskell source export failed"
         case let .unexpectedGhciOutput(output):
             "Unexpected GHCi output: \(output)"
         }

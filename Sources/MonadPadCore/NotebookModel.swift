@@ -8,6 +8,13 @@ public struct Notebook: Codable, Equatable, Sendable {
         self.version = version
         self.cells = cells
     }
+
+    public var haskellSource: String {
+        cells
+            .filter { $0.kind == .haskell }
+            .map(\.source)
+            .joined(separator: "\n\n")
+    }
 }
 
 public struct NotebookCell: Identifiable, Codable, Equatable, Sendable {
