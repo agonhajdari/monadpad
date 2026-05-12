@@ -1,0 +1,155 @@
+import SwiftUI
+
+struct NotebookView: View {
+    @Binding var document: NotebookDocument
+    @StateObject private var session = HaskellSession()
+    @State private var runningCellID: NotebookCell.ID?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            toolbar
+
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    ForEach($document.notebook.cells) { $cell in
+                        CellView(
+                            cell: $cell,
+                            isRunning: runningCellID == cell.id,
+                            run: { await run(cellID: cell.id) },
+                            remove: { remove(cellID: cell.id) }
+                        )
+                    }
+                }
+                .padding(16)
+            }
+        }
+        .frame(minWidth: 720, minHeight: 520)
+        .onAppear {
+            session.restart()
+        }
+        .onDisappear {
+            session.stop()
+        }
+    }
+
+    private var toolbar: some View {
+        HStack(spacing: 8) {
+            Button("Markdown") {
+                addCell(kind: .markdown)
+            }
+
+            Button("Haskell") {
+                addCell(kind: .haskell)
+            }
+
+            Divider()
+                .frame(height: 20)
+
+            Button("Run All") {
+                Task { await runAll() }
+            }
+
+            Button("Restart") {
+                session.restart()
+            }
+
+            Spacer()
+
+            Text(session.isRunning ? "GHCi ready" : "GHCi stopped")
+                .foregroundStyle(session.isRunning ? Color.secondary : Color.red)
+        }
+        .buttonStyle(.bordered)
+        .padding(12)
+        .background(.bar)
+    }
+
+    private func addCell(kind: CellKind) {
+        let source = kind == .markdown ? "" : "-- Haskell"
+        document.notebook.cells.append(NotebookCell(kind: kind, source: source))
+    }
+
+    private func remove(cellID: NotebookCell.ID) {
+        document.notebook.cells.removeAll { $0.id == cellID }
+    }
+
+    private func runAll() async {
+        for cell in document.notebook.cells where cell.kind == .haskell {
+            await run(cellID: cell.id)
+        }
+    }
+
+    private func run(cellID: NotebookCell.ID) async {
+        guard let index = document.notebook.cells.firstIndex(where: { $0.id == cellID }) else {
+            return
+        }
+
+        runningCellID = cellID
+        let source = document.notebook.cells[index].source
+        let output = await session.run(source)
+
+        guard let updatedIndex = document.notebook.cells.firstIndex(where: { $0.id == cellID }) else {
+            runningCellID = nil
+            return
+        }
+
+        document.notebook.cells[updatedIndex].output = output
+        runningCellID = nil
+    }
+}
+
+private struct CellView: View {
+    @Binding var cell: NotebookCell
+    var isRunning: Bool
+    var run: () async -> Void
+    var remove: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Picker("Cell type", selection: $cell.kind) {
+                    ForEach(CellKind.allCases, id: \.self) { kind in
+                        Text(kind.rawValue.capitalized).tag(kind)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 180)
+
+                Spacer()
+
+                if cell.kind == .haskell {
+                    Button(isRunning ? "Running..." : "Run") {
+                        Task { await run() }
+                    }
+                    .disabled(isRunning)
+                }
+
+                Button("Delete", role: .destructive, action: remove)
+            }
+
+            TextEditor(text: $cell.source)
+                .font(cell.kind == .haskell ? .system(.body, design: .monospaced) : .body)
+                .scrollContentBackground(.hidden)
+                .padding(8)
+                .frame(minHeight: cell.kind == .markdown ? 92 : 130)
+                .background(.background)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(.quaternary)
+                }
+
+            if let output = cell.output, cell.kind == .haskell {
+                Text(output.text)
+                    .font(.system(.body, design: .monospaced))
+                    .foregroundStyle(output.isError ? .red : .primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(output.isError ? Color.red.opacity(0.08) : Color.secondary.opacity(0.08))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+        }
+        .padding(12)
+        .background(.thinMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
