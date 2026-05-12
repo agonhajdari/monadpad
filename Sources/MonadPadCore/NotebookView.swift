@@ -26,12 +26,8 @@ public struct NotebookView: View {
                             isRunning: runningCellID == cell.id,
                             isSelected: selectedCellID == cell.id,
                             focusedCellID: $focusedCellID,
-                            canMoveUp: canMoveUp(cellID: cell.id),
-                            canMoveDown: canMoveDown(cellID: cell.id),
                             select: { selectedCellID = cell.id },
                             run: { await run(cellID: cell.id) },
-                            moveUp: { move(cellID: cell.id, offset: -1) },
-                            moveDown: { move(cellID: cell.id, offset: 1) },
                             remove: { remove(cellID: cell.id) }
                         )
                     }
@@ -116,22 +112,6 @@ public struct NotebookView: View {
 
         selectedCellID = nextID
         focusedCellID = nextID
-    }
-
-    private func canMoveUp(cellID: NotebookCell.ID) -> Bool {
-        guard let index = document.notebook.cells.firstIndex(where: { $0.id == cellID }) else {
-            return false
-        }
-
-        return index > 0
-    }
-
-    private func canMoveDown(cellID: NotebookCell.ID) -> Bool {
-        guard let index = document.notebook.cells.firstIndex(where: { $0.id == cellID }) else {
-            return false
-        }
-
-        return index < document.notebook.cells.count - 1
     }
 
     private func move(cellID: NotebookCell.ID, offset: Int) {
@@ -262,12 +242,8 @@ private struct CellView: View {
     var isRunning: Bool
     var isSelected: Bool
     var focusedCellID: FocusState<NotebookCell.ID?>.Binding
-    var canMoveUp: Bool
-    var canMoveDown: Bool
     var select: () -> Void
     var run: () async -> Void
-    var moveUp: () -> Void
-    var moveDown: () -> Void
     var remove: () -> Void
 
     var body: some View {
@@ -278,18 +254,6 @@ private struct CellView: View {
                     .foregroundStyle(.secondary)
 
                 Spacer()
-
-                Button(action: moveUp) {
-                    Label("Move Up  ⌘↑", systemImage: "arrow.up")
-                }
-                .disabled(!canMoveUp)
-                .help("Move cell up (Command-Up)")
-
-                Button(action: moveDown) {
-                    Label("Move Down  ⌘↓", systemImage: "arrow.down")
-                }
-                .disabled(!canMoveDown)
-                .help("Move cell down (Command-Down)")
 
                 Button {
                     Task { await run() }
