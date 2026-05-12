@@ -18,6 +18,7 @@ public final class HaskellSession: ObservableObject {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = ["ghci", "-v0", "-ignore-dot-ghci"]
+        process.environment = environmentWithHaskellPaths()
 
         let input = Pipe()
         let output = Pipe()
@@ -101,5 +102,19 @@ public final class HaskellSession: ObservableObject {
         text.localizedCaseInsensitiveContains("error:")
             || text.localizedCaseInsensitiveContains("exception")
             || text.localizedCaseInsensitiveContains("<interactive>")
+    }
+
+    private func environmentWithHaskellPaths() -> [String: String] {
+        var environment = ProcessInfo.processInfo.environment
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let extraPaths = [
+            "\(home)/.ghcup/bin",
+            "/opt/homebrew/bin",
+            "/usr/local/bin"
+        ]
+
+        let existingPath = environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
+        environment["PATH"] = ([existingPath] + extraPaths).joined(separator: ":")
+        return environment
     }
 }
