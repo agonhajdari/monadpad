@@ -21,8 +21,7 @@ The smoke runner checks notebook JSON round-tripping, Haskell source export, and
 
 ## Current Features
 
-- Markdown and Haskell cells
-- Markdown preview
+- Haskell cells
 - Run cell and run all
 - Restartable GHCi session
 - Cell reordering

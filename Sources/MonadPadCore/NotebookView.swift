@@ -45,14 +45,7 @@ public struct NotebookView: View {
     private var toolbar: some View {
         HStack(spacing: 8) {
             Button {
-                addCell(kind: .markdown)
-            } label: {
-                Label("Markdown", systemImage: "text.alignleft")
-            }
-            .help("Add markdown cell")
-
-            Button {
-                addCell(kind: .haskell)
+                addCell()
             } label: {
                 Label("Haskell", systemImage: "chevron.left.forwardslash.chevron.right")
             }
@@ -93,9 +86,8 @@ public struct NotebookView: View {
         .background(.bar)
     }
 
-    private func addCell(kind: CellKind) {
-        let source = kind == .markdown ? "" : "-- Haskell"
-        document.notebook.cells.append(NotebookCell(kind: kind, source: source))
+    private func addCell() {
+        document.notebook.cells.append(NotebookCell(source: ""))
     }
 
     private func remove(cellID: NotebookCell.ID) {
@@ -144,7 +136,7 @@ public struct NotebookView: View {
     }
 
     private func runAll() async {
-        for cell in document.notebook.cells where cell.kind == .haskell {
+        for cell in document.notebook.cells {
             await run(cellID: cell.id)
         }
     }
@@ -181,13 +173,9 @@ private struct CellView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Picker("Cell type", selection: $cell.kind) {
-                    ForEach(CellKind.allCases, id: \.self) { kind in
-                        Text(kind.rawValue.capitalized).tag(kind)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 180)
+                Text("Haskell")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
 
                 Spacer()
 
@@ -203,15 +191,13 @@ private struct CellView: View {
                 .disabled(!canMoveDown)
                 .help("Move cell down")
 
-                if cell.kind == .haskell {
-                    Button {
-                        Task { await run() }
-                    } label: {
-                        Label(isRunning ? "Running..." : "Run", systemImage: "play.fill")
-                    }
-                    .disabled(isRunning)
-                    .help("Run cell")
+                Button {
+                    Task { await run() }
+                } label: {
+                    Label(isRunning ? "Running..." : "Run", systemImage: "play.fill")
                 }
+                .disabled(isRunning)
+                .help("Run cell")
 
                 Button(role: .destructive, action: remove) {
                     Label("Delete", systemImage: "trash")
@@ -220,10 +206,10 @@ private struct CellView: View {
             }
 
             TextEditor(text: $cell.source)
-                .font(cell.kind == .haskell ? .system(.body, design: .monospaced) : .body)
+                .font(.system(.body, design: .monospaced))
                 .scrollContentBackground(.hidden)
                 .padding(8)
-                .frame(minHeight: cell.kind == .markdown ? 92 : 130)
+                .frame(minHeight: 130)
                 .background(.background)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .overlay {
@@ -232,11 +218,7 @@ private struct CellView: View {
                         .allowsHitTesting(false)
                 }
 
-            if cell.kind == .markdown && !cell.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                MarkdownPreview(source: cell.source)
-            }
-
-            if let output = cell.output, cell.kind == .haskell {
+            if let output = cell.output {
                 Text(output.text)
                     .font(.system(.body, design: .monospaced))
                     .foregroundStyle(output.isError ? .red : .primary)
@@ -249,22 +231,5 @@ private struct CellView: View {
         .padding(12)
         .background(.thinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 8))
-    }
-}
-
-private struct MarkdownPreview: View {
-    let source: String
-
-    var body: some View {
-        Text(rendered)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(Color.secondary.opacity(0.08))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-    }
-
-    private var rendered: AttributedString {
-        (try? AttributedString(markdown: source)) ?? AttributedString(source)
     }
 }

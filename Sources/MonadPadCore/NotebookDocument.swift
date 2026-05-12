@@ -13,8 +13,7 @@ public struct NotebookDocument: FileDocument {
 
     public init() {
         notebook = Notebook(cells: [
-            NotebookCell(kind: .markdown, source: "# MonadPad\n\nA small Haskell notebook."),
-            NotebookCell(kind: .haskell, source: "map (*2) [1..5]")
+            NotebookCell(source: "map (*2) [1..5]")
         ])
     }
 

@@ -4,8 +4,7 @@ import MonadPadCore
 @MainActor
 func runSmokeTest() async throws {
     let notebook = Notebook(cells: [
-        NotebookCell(kind: .markdown, source: "# Smoke"),
-        NotebookCell(kind: .haskell, source: "map (*2) [1..5]")
+        NotebookCell(source: "map (*2) [1..5]")
     ])
 
     let data = try JSONEncoder().encode(notebook)
