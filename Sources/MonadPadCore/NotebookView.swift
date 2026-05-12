@@ -229,6 +229,7 @@ private struct CellView: View {
                 .overlay {
                     RoundedRectangle(cornerRadius: 8)
                         .stroke(.quaternary)
+                        .allowsHitTesting(false)
                 }
 
             if cell.kind == .markdown && !cell.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
