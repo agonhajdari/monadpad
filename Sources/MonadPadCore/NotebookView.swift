@@ -7,6 +7,7 @@ public struct NotebookView: View {
     @State private var runningCellID: NotebookCell.ID?
     @State private var selectedCellID: NotebookCell.ID?
     @State private var didCopyHaskell = false
+    @State private var showsShortcuts = false
     @State private var keyMonitor: Any?
     @FocusState private var focusedCellID: NotebookCell.ID?
 
@@ -85,6 +86,16 @@ public struct NotebookView: View {
             .help("Copy all Haskell cells (Shift-Command-C)")
 
             Spacer()
+
+            Button {
+                showsShortcuts.toggle()
+            } label: {
+                Label("Shortcuts", systemImage: "keyboard")
+            }
+            .popover(isPresented: $showsShortcuts, arrowEdge: .bottom) {
+                ShortcutReferenceView()
+            }
+            .help("Show keyboard shortcuts")
 
             Text(session.isRunning ? "GHCi ready" : "GHCi stopped")
                 .foregroundStyle(session.isRunning ? Color.secondary : Color.red)
@@ -294,7 +305,7 @@ private struct CellView: View {
                 Button {
                     Task { await run() }
                 } label: {
-                    Label(isRunning ? "Running..." : "Run", systemImage: "play.fill")
+                    Label(isRunning ? "Running..." : "Run  ⌘↩", systemImage: "play.fill")
                 }
                 .disabled(isRunning)
                 .help("Run cell (Command-Return)")
@@ -345,5 +356,40 @@ private struct CellView: View {
                 select()
             }
         }
+    }
+}
+
+private struct ShortcutReferenceView: View {
+    private let shortcuts = [
+        ("Run active cell", "⌘↩"),
+        ("Run all cells", "⇧⌘↩"),
+        ("Add Haskell cell", "⌘N"),
+        ("Restart GHCi", "⌘R"),
+        ("Move cell up", "⌘↑"),
+        ("Move cell down", "⌘↓"),
+        ("Delete cell", "⌘⌫"),
+        ("Copy Haskell source", "⇧⌘C")
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Shortcuts")
+                .font(.headline)
+
+            Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
+                ForEach(shortcuts, id: \.0) { name, shortcut in
+                    GridRow {
+                        Text(name)
+                            .foregroundStyle(.secondary)
+
+                        Text(shortcut)
+                            .font(.system(.body, design: .monospaced).weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(width: 280)
     }
 }
