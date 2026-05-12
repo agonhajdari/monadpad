@@ -38,24 +38,36 @@ public struct NotebookView: View {
 
     private var toolbar: some View {
         HStack(spacing: 8) {
-            Button("Markdown") {
+            Button {
                 addCell(kind: .markdown)
+            } label: {
+                Label("Markdown", systemImage: "text.alignleft")
             }
+            .help("Add markdown cell")
 
-            Button("Haskell") {
+            Button {
                 addCell(kind: .haskell)
+            } label: {
+                Label("Haskell", systemImage: "chevron.left.forwardslash.chevron.right")
             }
+            .help("Add Haskell cell")
 
             Divider()
                 .frame(height: 20)
 
-            Button("Run All") {
+            Button {
                 Task { await runAll() }
+            } label: {
+                Label("Run All", systemImage: "play.fill")
             }
+            .help("Run all Haskell cells")
 
-            Button("Restart") {
+            Button {
                 session.restart()
+            } label: {
+                Label("Restart", systemImage: "arrow.clockwise")
             }
+            .help("Restart GHCi")
 
             Spacer()
 
@@ -121,13 +133,19 @@ private struct CellView: View {
                 Spacer()
 
                 if cell.kind == .haskell {
-                    Button(isRunning ? "Running..." : "Run") {
+                    Button {
                         Task { await run() }
+                    } label: {
+                        Label(isRunning ? "Running..." : "Run", systemImage: "play.fill")
                     }
                     .disabled(isRunning)
+                    .help("Run cell")
                 }
 
-                Button("Delete", role: .destructive, action: remove)
+                Button(role: .destructive, action: remove) {
+                    Label("Delete", systemImage: "trash")
+                }
+                .help("Delete cell")
             }
 
             TextEditor(text: $cell.source)
@@ -142,6 +160,10 @@ private struct CellView: View {
                         .stroke(.quaternary)
                 }
 
+            if cell.kind == .markdown && !cell.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                MarkdownPreview(source: cell.source)
+            }
+
             if let output = cell.output, cell.kind == .haskell {
                 Text(output.text)
                     .font(.system(.body, design: .monospaced))
@@ -155,5 +177,22 @@ private struct CellView: View {
         .padding(12)
         .background(.thinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+private struct MarkdownPreview: View {
+    let source: String
+
+    var body: some View {
+        Text(rendered)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(Color.secondary.opacity(0.08))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var rendered: AttributedString {
+        (try? AttributedString(markdown: source)) ?? AttributedString(source)
     }
 }
