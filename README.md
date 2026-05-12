@@ -27,3 +27,14 @@ The smoke runner checks notebook JSON round-tripping, Haskell source export, and
 - Cell reordering
 - Copy all Haskell cells as plain source
 - JSON-based notebook document format
+
+## Shortcuts
+
+- `Command-Return`: run active cell
+- `Shift-Command-Return`: run all cells
+- `Command-N`: add Haskell cell
+- `Command-R`: restart GHCi
+- `Command-Up`: move active cell up
+- `Command-Down`: move active cell down
+- `Command-Delete`: delete active cell
+- `Shift-Command-C`: copy all Haskell source

@@ -5,7 +5,10 @@ public struct NotebookView: View {
     @Binding var document: NotebookDocument
     @StateObject private var session = HaskellSession()
     @State private var runningCellID: NotebookCell.ID?
+    @State private var selectedCellID: NotebookCell.ID?
     @State private var didCopyHaskell = false
+    @State private var keyMonitor: Any?
+    @FocusState private var focusedCellID: NotebookCell.ID?
 
     public init(document: Binding<NotebookDocument>) {
         self._document = document
@@ -21,8 +24,11 @@ public struct NotebookView: View {
                         CellView(
                             cell: $cell,
                             isRunning: runningCellID == cell.id,
+                            isSelected: selectedCellID == cell.id,
+                            focusedCellID: $focusedCellID,
                             canMoveUp: canMoveUp(cellID: cell.id),
                             canMoveDown: canMoveDown(cellID: cell.id),
+                            select: { selectedCellID = cell.id },
                             run: { await run(cellID: cell.id) },
                             moveUp: { move(cellID: cell.id, offset: -1) },
                             moveDown: { move(cellID: cell.id, offset: 1) },
@@ -36,9 +42,11 @@ public struct NotebookView: View {
         .frame(minWidth: 720, minHeight: 520)
         .onAppear {
             session.restart()
+            installKeyMonitor()
         }
         .onDisappear {
             session.stop()
+            removeKeyMonitor()
         }
     }
 
@@ -49,7 +57,7 @@ public struct NotebookView: View {
             } label: {
                 Label("Haskell", systemImage: "chevron.left.forwardslash.chevron.right")
             }
-            .help("Add Haskell cell")
+            .help("Add Haskell cell (Command-N)")
 
             Divider()
                 .frame(height: 20)
@@ -59,14 +67,14 @@ public struct NotebookView: View {
             } label: {
                 Label("Run All", systemImage: "play.fill")
             }
-            .help("Run all Haskell cells")
+            .help("Run all Haskell cells (Shift-Command-Return)")
 
             Button {
                 session.restart()
             } label: {
                 Label("Restart", systemImage: "arrow.clockwise")
             }
-            .help("Restart GHCi")
+            .help("Restart GHCi (Command-R)")
 
             Button {
                 copyHaskellSource()
@@ -74,7 +82,7 @@ public struct NotebookView: View {
                 Label(didCopyHaskell ? "Copied" : "Copy Haskell", systemImage: "doc.on.doc")
             }
             .disabled(document.notebook.haskellSource.isEmpty)
-            .help("Copy all Haskell cells")
+            .help("Copy all Haskell cells (Shift-Command-C)")
 
             Spacer()
 
@@ -87,11 +95,27 @@ public struct NotebookView: View {
     }
 
     private func addCell() {
-        document.notebook.cells.append(NotebookCell(source: ""))
+        let cell = NotebookCell(source: "")
+        document.notebook.cells.append(cell)
+        selectedCellID = cell.id
+        focusedCellID = cell.id
     }
 
     private func remove(cellID: NotebookCell.ID) {
+        let removedIndex = document.notebook.cells.firstIndex { $0.id == cellID }
         document.notebook.cells.removeAll { $0.id == cellID }
+
+        guard selectedCellID == cellID || focusedCellID == cellID else {
+            return
+        }
+
+        let nextID = removedIndex.flatMap { index -> NotebookCell.ID? in
+            guard !document.notebook.cells.isEmpty else { return nil }
+            return document.notebook.cells[min(index, document.notebook.cells.count - 1)].id
+        }
+
+        selectedCellID = nextID
+        focusedCellID = nextID
     }
 
     private func canMoveUp(cellID: NotebookCell.ID) -> Bool {
@@ -121,6 +145,8 @@ public struct NotebookView: View {
         }
 
         document.notebook.cells.swapAt(index, destination)
+        selectedCellID = cellID
+        focusedCellID = cellID
     }
 
     private func copyHaskellSource() {
@@ -141,6 +167,14 @@ public struct NotebookView: View {
         }
     }
 
+    private func runActiveCell() async {
+        guard let cellID = activeCellID else {
+            return
+        }
+
+        await run(cellID: cellID)
+    }
+
     private func run(cellID: NotebookCell.ID) async {
         guard let index = document.notebook.cells.firstIndex(where: { $0.id == cellID }) else {
             return
@@ -158,13 +192,79 @@ public struct NotebookView: View {
         document.notebook.cells[updatedIndex].output = output
         runningCellID = nil
     }
+
+    private var activeCellID: NotebookCell.ID? {
+        focusedCellID ?? selectedCellID ?? document.notebook.cells.first?.id
+    }
+
+    private func installKeyMonitor() {
+        guard keyMonitor == nil else { return }
+
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            handleKeyDown(event)
+        }
+    }
+
+    private func removeKeyMonitor() {
+        guard let keyMonitor else { return }
+        NSEvent.removeMonitor(keyMonitor)
+        self.keyMonitor = nil
+    }
+
+    private func handleKeyDown(_ event: NSEvent) -> NSEvent? {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard flags.contains(.command) else {
+            return event
+        }
+
+        switch event.keyCode {
+        case 36, 76:
+            if flags.contains(.shift) {
+                Task { await runAll() }
+            } else {
+                Task { await runActiveCell() }
+            }
+            return nil
+        case 45:
+            addCell()
+            return nil
+        case 15:
+            session.restart()
+            return nil
+        case 8 where flags.contains(.shift):
+            copyHaskellSource()
+            return nil
+        case 51:
+            if let activeCellID {
+                remove(cellID: activeCellID)
+                return nil
+            }
+        case 126:
+            if let activeCellID {
+                move(cellID: activeCellID, offset: -1)
+                return nil
+            }
+        case 125:
+            if let activeCellID {
+                move(cellID: activeCellID, offset: 1)
+                return nil
+            }
+        default:
+            break
+        }
+
+        return event
+    }
 }
 
 private struct CellView: View {
     @Binding var cell: NotebookCell
     var isRunning: Bool
+    var isSelected: Bool
+    var focusedCellID: FocusState<NotebookCell.ID?>.Binding
     var canMoveUp: Bool
     var canMoveDown: Bool
+    var select: () -> Void
     var run: () async -> Void
     var moveUp: () -> Void
     var moveDown: () -> Void
@@ -183,13 +283,13 @@ private struct CellView: View {
                     Label("Move Up", systemImage: "arrow.up")
                 }
                 .disabled(!canMoveUp)
-                .help("Move cell up")
+                .help("Move cell up (Command-Up)")
 
                 Button(action: moveDown) {
                     Label("Move Down", systemImage: "arrow.down")
                 }
                 .disabled(!canMoveDown)
-                .help("Move cell down")
+                .help("Move cell down (Command-Down)")
 
                 Button {
                     Task { await run() }
@@ -197,16 +297,17 @@ private struct CellView: View {
                     Label(isRunning ? "Running..." : "Run", systemImage: "play.fill")
                 }
                 .disabled(isRunning)
-                .help("Run cell")
+                .help("Run cell (Command-Return)")
 
                 Button(role: .destructive, action: remove) {
                     Label("Delete", systemImage: "trash")
                 }
-                .help("Delete cell")
+                .help("Delete cell (Command-Delete)")
             }
 
             TextEditor(text: $cell.source)
                 .font(.system(.body, design: .monospaced))
+                .focused(focusedCellID, equals: cell.id)
                 .scrollContentBackground(.hidden)
                 .padding(8)
                 .frame(minHeight: 130)
@@ -231,5 +332,18 @@ private struct CellView: View {
         .padding(12)
         .background(.thinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(isSelected ? Color.accentColor.opacity(0.6) : .clear, lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .onTapGesture {
+            select()
+        }
+        .onChange(of: focusedCellID.wrappedValue) { _, newValue in
+            if newValue == cell.id {
+                select()
+            }
+        }
     }
 }
