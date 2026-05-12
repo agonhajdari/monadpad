@@ -8,11 +8,19 @@ let package = Package(
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "MonadPad", targets: ["MonadPad"])
+        .library(name: "MonadPadCore", targets: ["MonadPadCore"]),
+        .executable(name: "MonadPad", targets: ["MonadPad"]),
+        .executable(name: "MonadPadSmoke", targets: ["MonadPadSmoke"])
     ],
     targets: [
+        .target(name: "MonadPadCore"),
         .executableTarget(
-            name: "MonadPad"
+            name: "MonadPad",
+            dependencies: ["MonadPadCore"]
+        ),
+        .executableTarget(
+            name: "MonadPadSmoke",
+            dependencies: ["MonadPadCore"]
         )
     ]
 )

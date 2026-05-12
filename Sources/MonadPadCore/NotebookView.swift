@@ -1,11 +1,15 @@
 import SwiftUI
 
-struct NotebookView: View {
+public struct NotebookView: View {
     @Binding var document: NotebookDocument
     @StateObject private var session = HaskellSession()
     @State private var runningCellID: NotebookCell.ID?
 
-    var body: some View {
+    public init(document: Binding<NotebookDocument>) {
+        self._document = document
+    }
+
+    public var body: some View {
         VStack(spacing: 0) {
             toolbar
 

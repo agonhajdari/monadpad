@@ -1,9 +1,6 @@
+import MonadPadCore
 import SwiftUI
 import UniformTypeIdentifiers
-
-extension UTType {
-    static let monadPadNotebook = UTType(exportedAs: "dev.monadpad.notebook")
-}
 
 @main
 struct MonadPadApp: App {

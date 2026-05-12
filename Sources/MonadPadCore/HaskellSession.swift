@@ -1,7 +1,7 @@
 import Foundation
 
 @MainActor
-final class HaskellSession: ObservableObject {
+public final class HaskellSession: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var lastError: String?
 
@@ -9,7 +9,9 @@ final class HaskellSession: ObservableObject {
     private var input: Pipe?
     private var output: Pipe?
 
-    func restart() {
+    public init() {}
+
+    public func restart() {
         stop()
         lastError = nil
 
@@ -36,7 +38,7 @@ final class HaskellSession: ObservableObject {
         }
     }
 
-    func stop() {
+    public func stop() {
         input?.fileHandleForWriting.closeFile()
         process?.terminate()
         process = nil
@@ -45,7 +47,7 @@ final class HaskellSession: ObservableObject {
         isRunning = false
     }
 
-    func run(_ source: String) async -> CellOutput {
+    public func run(_ source: String) async -> CellOutput {
         if process == nil || process?.isRunning == false {
             restart()
         }
