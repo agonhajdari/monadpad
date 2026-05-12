@@ -305,11 +305,14 @@ private struct CellView: View {
                 .help("Delete cell (Command-Delete)")
             }
 
-            TextEditor(text: $cell.source)
-                .font(.system(.body, design: .monospaced))
-                .focused(focusedCellID, equals: cell.id)
-                .scrollContentBackground(.hidden)
-                .padding(8)
+            CodeTextView(
+                text: $cell.source,
+                isFocused: focusedCellID.wrappedValue == cell.id,
+                onFocus: {
+                    focusedCellID.wrappedValue = cell.id
+                    select()
+                }
+            )
                 .frame(minHeight: 130)
                 .background(.background)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -344,6 +347,89 @@ private struct CellView: View {
             if newValue == cell.id {
                 select()
             }
+        }
+    }
+}
+
+private struct CodeTextView: NSViewRepresentable {
+    @Binding var text: String
+    var isFocused: Bool
+    var onFocus: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(text: $text, onFocus: onFocus)
+    }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scrollView = NSScrollView()
+        scrollView.borderType = .noBorder
+        scrollView.drawsBackground = false
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = false
+
+        let textView = NSTextView()
+        textView.delegate = context.coordinator
+        textView.string = text
+        textView.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        textView.textColor = .textColor
+        textView.backgroundColor = .clear
+        textView.drawsBackground = false
+        textView.isRichText = false
+        textView.isAutomaticQuoteSubstitutionEnabled = false
+        textView.isAutomaticDashSubstitutionEnabled = false
+        textView.isAutomaticTextReplacementEnabled = false
+        textView.isAutomaticSpellingCorrectionEnabled = false
+        textView.isContinuousSpellCheckingEnabled = false
+        textView.isGrammarCheckingEnabled = false
+        textView.smartInsertDeleteEnabled = false
+        textView.allowsUndo = true
+        textView.textContainerInset = NSSize(width: 8, height: 8)
+        textView.autoresizingMask = [.width]
+        textView.textContainer?.widthTracksTextView = true
+        textView.textContainer?.containerSize = NSSize(width: scrollView.contentSize.width, height: .greatestFiniteMagnitude)
+
+        scrollView.documentView = textView
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        guard let textView = scrollView.documentView as? NSTextView else {
+            return
+        }
+
+        context.coordinator.text = $text
+        context.coordinator.onFocus = onFocus
+
+        if textView.string != text {
+            textView.string = text
+        }
+
+        if isFocused, textView.window?.firstResponder !== textView {
+            DispatchQueue.main.async {
+                textView.window?.makeFirstResponder(textView)
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        var text: Binding<String>
+        var onFocus: () -> Void
+
+        init(text: Binding<String>, onFocus: @escaping () -> Void) {
+            self.text = text
+            self.onFocus = onFocus
+        }
+
+        func textDidChange(_ notification: Notification) {
+            guard let textView = notification.object as? NSTextView else {
+                return
+            }
+
+            text.wrappedValue = textView.string
+        }
+
+        func textDidBeginEditing(_ notification: Notification) {
+            onFocus()
         }
     }
 }
