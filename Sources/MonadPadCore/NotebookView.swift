@@ -1,9 +1,11 @@
+import AppKit
 import SwiftUI
 
 public struct NotebookView: View {
     @Binding var document: NotebookDocument
     @StateObject private var session = HaskellSession()
     @State private var runningCellID: NotebookCell.ID?
+    @State private var didCopyHaskell = false
 
     public init(document: Binding<NotebookDocument>) {
         self._document = document
@@ -73,6 +75,14 @@ public struct NotebookView: View {
             }
             .help("Restart GHCi")
 
+            Button {
+                copyHaskellSource()
+            } label: {
+                Label(didCopyHaskell ? "Copied" : "Copy Haskell", systemImage: "doc.on.doc")
+            }
+            .disabled(document.notebook.haskellSource.isEmpty)
+            .help("Copy all Haskell cells")
+
             Spacer()
 
             Text(session.isRunning ? "GHCi ready" : "GHCi stopped")
@@ -119,6 +129,18 @@ public struct NotebookView: View {
         }
 
         document.notebook.cells.swapAt(index, destination)
+    }
+
+    private func copyHaskellSource() {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(document.notebook.haskellSource, forType: .string)
+        didCopyHaskell = true
+
+        Task {
+            try? await Task.sleep(for: .seconds(1.2))
+            didCopyHaskell = false
+        }
     }
 
     private func runAll() async {
